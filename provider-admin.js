@@ -158,7 +158,7 @@
     } catch (error) { if (revision === productLoadRevision && actor===state.token) providerFeedback("merchantProductModerationStatus", error.message,"error"); return false; }
   }
 
-  const documentNames={government_id:'Government-issued ID',drivers_license:'Driver licence',driver_face:'Clear face photo',driver_vehicle:'Vehicle photo',driver_plate:'Plate photo',vehicle_registration:'Vehicle registration'};
+  const documentNames={government_id:'Government-issued ID',drivers_license:'Driver licence',driver_face:'Clear face photo',driver_vehicle:'Vehicle photo',driver_plate:'Plate photo',vehicle_registration:'Vehicle registration',cac_certificate:'CAC certificate (business registration)',ncaa_licence:'NCAA licence (travel agency) or airline AOC',iata_certificate:'IATA accreditation (optional)',nanta_certificate:'NANTA membership (optional)'};
   function reviewBadge(status) {
     const labels={pending:'Needs review',approved:'Approved',rejected:'Needs replacement',suspended:'Suspended',missing:'Missing',expired:'Expired'};
     return `<span class="review-badge review-${escapeHtml(status)}">${escapeHtml(labels[status]||status)}</span>`;
@@ -168,11 +168,11 @@
     for(const doc of data.items||[]) if(!latest.has(doc.document_type)) latest.set(doc.document_type,doc);
     const today=new Date().toISOString().slice(0,10);
     const legacy=data.legacy_driver_screening===true;
-    const current=doc=>!!doc&&doc.status==='approved'&&(legacy||((!doc.expires_on||doc.expires_on.slice(0,10)>=today)&&(doc.document_type!=='drivers_license'||!!doc.expires_on)));
+    const current=doc=>!!doc&&doc.status==='approved'&&(legacy||((!doc.expires_on||doc.expires_on.slice(0,10)>=today)&&(!['drivers_license','ncaa_licence'].includes(doc.document_type)||!!doc.expires_on)));
     const rows=(data.required_documents||[]).map(kind=>{
       let doc=latest.get(kind);
       if(kind==='government_id'&&!current(doc)&&current(latest.get('drivers_license')))doc=latest.get('drivers_license');
-      const expired=!legacy&&doc&&((doc.expires_on&&doc.expires_on.slice(0,10)<today)||(doc.document_type==='drivers_license'&&doc.status==='approved'&&!doc.expires_on));
+      const expired=!legacy&&doc&&((doc.expires_on&&doc.expires_on.slice(0,10)<today)||(['drivers_license','ncaa_licence'].includes(doc.document_type)&&doc.status==='approved'&&!doc.expires_on));
       return {kind,doc,status:!doc?'missing':expired?'expired':doc.status,approved:current(doc)};
     });
     return {rows,approved:rows.filter(row=>row.approved).length,ready:rows.length>0&&rows.every(row=>row.approved)};
@@ -224,7 +224,7 @@
     const documentLabel=doc=>documentNames[doc.document_type]||doc.document_type.replaceAll('_',' ');
     const safeURL=doc=>{try{const url=new URL(doc.document_url);return url.protocol==='https:'?escapeHtml(url.href):'';}catch{return '';}};
     const evidence=selected&&['drivers_license','driver_face','driver_vehicle','driver_plate','vehicle_registration','vehicle_insurance','roadworthiness','driver_lasrra','driver_lasdri'].includes(selected.document_type);
-    cell.innerHTML=`<div class="review-heading"><div><h3>Document review</h3><h2>${escapeHtml(item.business_name||data.driver_name||'Provider')}</h2><p>${escapeHtml(data.is_driver?'Driver / rider':(item.provider_type||'Provider').replaceAll('_',' '))} · ${escapeHtml([item.city,item.state].filter(Boolean).join(', ')||'Location not supplied')}</p></div><button type="button" data-close-provider-review="${escapeHtml(providerID)}" class="secondary-button" aria-label="Close document review">Close</button></div>
+    cell.innerHTML=`<div class="review-heading"><div><h3>Document review</h3><h2>${escapeHtml(item.business_name||data.driver_name||'Provider')}</h2><p>${escapeHtml(data.is_flight_seller?'Flight seller (travel agency or airline)':data.is_driver?'Driver / rider':(item.provider_type||'Provider').replaceAll('_',' '))} · ${escapeHtml([item.city,item.state].filter(Boolean).join(', ')||'Location not supplied')}</p></div><button type="button" data-close-provider-review="${escapeHtml(providerID)}" class="secondary-button" aria-label="Close document review">Close</button></div>
       <div class="review-progress"><strong>${model.approved} of ${model.rows.length} required documents approved</strong><progress aria-label="Required documents approved" value="${model.approved}" max="${Math.max(1,model.rows.length)}"></progress></div>
       <div class="review-document-list"><table><thead><tr><th>Document</th><th>Status</th><th>Action</th></tr></thead><tbody>${model.rows.map(entry=>`<tr class="${selected?.id===entry.doc?.id&&entry.doc?'selected-document':''}"><td><strong>${escapeHtml(documentNames[entry.kind]||entry.kind)}</strong>${entry.kind==='drivers_license'?'<small>Also serves as ID</small>':''}</td><td>${reviewBadge(entry.status)}</td><td>${entry.doc?`<button type="button" class="secondary-button" data-select-document="${escapeHtml(entry.doc.id)}" aria-pressed="${selected?.id===entry.doc.id}">${entry.approved?'View':'Review'}</button>`:'<span class="muted">Not submitted</span>'}</td></tr>`).join('')}</tbody></table></div>
       ${selected?`<section class="review-document-preview" aria-label="Selected verification document"><div class="review-original"><a ${safeURL(selected)?`href="${safeURL(selected)}"`:''} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${safeURL(selected)&&!new URL(selected.document_url).pathname.toLowerCase().endsWith('.pdf')?`<img src="${safeURL(selected)}" alt="Selected document preview" referrerpolicy="no-referrer">`:'<span aria-hidden="true">▤</span>'}</a></div><div class="review-preview-copy"><h4>${escapeHtml(documentLabel(selected))}</h4><p>Expiry entered by applicant: ${escapeHtml(selected.expires_on||'Not supplied')}</p><p>Account owner / driver name: ${name}</p>${safeURL(selected)?`<a href="${safeURL(selected)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open original ↗</a>`:'<p>Original unavailable. Reload the review to request a fresh authorized link.</p>'}${selected.review_notes?`<p>${escapeHtml(selected.review_notes)}</p>`:''}</div>
