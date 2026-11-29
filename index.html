@@ -37,7 +37,7 @@
       }
     </script>
     <link rel="stylesheet" href="./styles.20260927.css?v=20261011-chat-app" />
-    <script src="./admin-role-policy.js?v=jobs-117" defer></script>
+    <script src="./admin-role-policy.js?v=safety-holds-1" defer></script>
 <script src="./app.20260927.js?v=review-88f5d2fe9528" defer></script>
     <script src="./catalog-live.js?v=20261005-page-refresh" defer></script>
     <script src="./waitlist-admin.js?v=20261009-launch" defer></script>
@@ -46,6 +46,7 @@
     <script src="./provider-admin.js?v=legacy-46c0050b8789" defer></script>
     <script src="./jobs-admin.js?v=jobs-117" defer></script>
     <script src="./community-admin.js?v=20261025-roles-20261017-reports" defer></script>
+    <script src="./safety-holds-admin.js?v=safety-holds-1" defer></script>
   <link rel="stylesheet" href="./theme.css?v=20261012-theme-ready" />
     <link rel="stylesheet" href="./dashboard.css?v=20261012-review" />
 <link rel="stylesheet" href="provider-identity.css?v=1" />
@@ -108,6 +109,7 @@
 <button class="nav-item" data-tab="promotions">Promotions</button>
             <button class="nav-item" data-tab="support">Support</button>
             <button class="nav-item" data-tab="community">Chat reports</button>
+            <button class="nav-item" data-tab="safety-holds">Account holds</button>
             <button class="nav-item" data-tab="analytics">Analytics</button>
             <button class="nav-item" data-tab="complaints">Complaints</button>
           </nav>
@@ -554,6 +556,10 @@
             <div class="section-head"><div><h2>Chat reports</h2><p class="muted">Review reported conversations. Personal chats are accessible here only after a report.</p></div><button id="communityAdminRefresh" class="secondary-button">Refresh reports</button></div>
             <div class="report-toolbar"><label>Report status<select id="communityAdminFilter"><option value="all">All recent reports</option><option value="open">Open</option><option value="resolved">Resolved</option></select></label><label>Search loaded reports<input id="communityAdminSearch" type="search" placeholder="Reporter or reason" /></label></div>
             <p id="communityAdminStatus" role="status"></p><div id="communityAdminRows"></div>
+          </div></section>
+          <section class="tab-panel hidden" data-panel="safety-holds"><div class="panel">
+            <div class="section-head"><div><h2>Account holds</h2><p class="muted">Accounts reported by 3 different people in 30 days are paused automatically: they can read chats and contact Support, but cannot send or post, and their business is hidden from customers. Plans and payments are not touched. Review each one and clear it if the reports were not fair.</p></div><button type="button" id="safetyHoldsRefresh" class="secondary-button">Refresh</button></div>
+            <p id="safetyHoldsStatus" role="status"></p><div id="safetyHoldsRows"></div>
           </div></section>
           <section class="tab-panel hidden" data-panel="support">
             <section class="panel">
