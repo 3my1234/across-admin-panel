@@ -1,0 +1,32 @@
+/* Review queues (Providers, Services, Products, Jobs): the list scrolls inside its
+   own panel instead of stretching the page, and can be folded away to give the
+   review more room. Long work lists elsewhere scroll inside a capped box too. */
+.queue-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;align-self:flex-end;min-height:30px;padding:4px 10px;border:1px solid var(--dashboard-line,#31574d);border-radius:8px;background:transparent;color:var(--dashboard-text,#e8f5ef);font-size:12px;font-weight:650;cursor:pointer}
+.queue-toggle:hover,.queue-toggle:focus-visible{border-color:var(--provider-green,#2fd39b)}
+.queue-toggle .queue-toggle-icon{font-size:14px;line-height:1}
+
+@media(min-width:761px){
+  .providers-view .provider-review-layout{align-items:start}
+  .providers-view .provider-review-layout>.provider-queue-panel,
+  .providers-view .listing-review-layout>.provider-queue-panel{position:sticky;top:12px;min-height:0;max-height:calc(100vh - 24px);overflow:hidden}
+  .providers-view .provider-queue-panel>table,
+  .providers-view .provider-queue-panel>.jobs-queue{display:block;flex:1 1 auto;min-height:120px;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;scrollbar-width:thin}
+  .providers-view .provider-queue-panel>table>tbody,
+  .providers-view .provider-queue-panel>table tr,
+  .providers-view .provider-queue-panel>table td{display:block;width:100%}
+  .providers-view .provider-queue-panel>table tr+tr{border-top:1px solid var(--dashboard-line,#31574d)}
+  .providers-view .provider-queue-panel>.secondary-button{flex-shrink:0}
+
+  /* Folded: the queue becomes a slim bar and the review takes the width. */
+  .providers-view .provider-review-layout.queue-collapsed{grid-template-columns:52px minmax(0,1fr)!important}
+  .providers-view .queue-collapsed>.provider-queue-panel{padding:10px 6px;align-items:center}
+  .providers-view .queue-collapsed>.provider-queue-panel>:not(.queue-toggle){display:none!important}
+  .providers-view .queue-collapsed .queue-toggle{align-self:center;writing-mode:vertical-rl;padding:12px 4px;min-height:120px}
+}
+@media(max-width:760px){
+  .providers-view .provider-queue-panel>.jobs-queue{max-height:300px;overflow-y:auto}
+  .providers-view .queue-collapsed>.provider-queue-panel>:not(.queue-toggle):not(label){display:none!important}
+}
+
+/* Other long work lists: cap the height and scroll inside. */
+#xpWithdrawalList,#communityAdminRows{max-height:75vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
