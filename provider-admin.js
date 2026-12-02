@@ -296,6 +296,23 @@
     listingReviewState[kind]={actor:state.token,item:JSON.parse(JSON.stringify(item)),version:listingVersion(item),image:0,stale:false};
     renderListingDetail(kind);renderListingQueue(kind);
   }
+  // What buyers see beyond the description: product condition/brand/colours/sizes,
+  // or what a service includes, its hours and whether the provider travels.
+  function listingBuyerDetails(item,product){
+    const list=value=>Array.isArray(value)?value.filter(entry=>typeof entry==='string'&&entry.trim()):[];
+    const chips=values=>values.length?`<span class="listing-detail-chips">${values.map(value=>`<span>${escapeHtml(value)}</span>`).join('')}</span>`:'Not supplied';
+    const row=(label,html)=>`<div><dt>${escapeHtml(label)}</dt><dd>${html}</dd></div>`;
+    let rows='';
+    if(product){
+      const d=item.details&&typeof item.details==='object'?item.details:{};
+      const condition={new:'New',used:'Used',refurbished:'Refurbished'}[d.condition]||'Not supplied';
+      rows=row('Condition',escapeHtml(condition))+row('Brand',escapeHtml(typeof d.brand==='string'&&d.brand.trim()?d.brand:'Not supplied'))+row('Colours',chips(list(d.colors)))+row('Sizes',chips(list(d.sizes)))+row('Category',escapeHtml((item.category_path||[]).join(' / ')||'Not supplied'))+row('Returns',escapeHtml(item.return_policy||'Not supplied'));
+    }else{
+      const a=item.attributes&&typeof item.attributes==='object'?item.attributes:{};
+      rows=row('Included in the price',chips(list(a.includes)))+row('Days and hours',escapeHtml(typeof a.working_hours==='string'&&a.working_hours.trim()?a.working_hours:'Not supplied'))+row('Goes to the customer',escapeHtml(item.is_mobile_service?`Yes${item.service_radius_km?`, up to ${item.service_radius_km} km`:''}`:'No, customers come to the provider'))+row('Price notes',escapeHtml(a.price_notes||'Not supplied'));
+    }
+    return `<section class="listing-review-description"><h4>Details buyers see</h4><dl class="listing-review-facts">${rows}</dl></section>`;
+  }
   function renderListingDetail(kind) {
     const config=listingWorkspace(kind),review=listingReviewState[kind];if(!review||review.actor!==state.token)return;
     const item=review.item,images=listingImages(kind,item),product=kind==='product',status=item.status||item.moderation_status||'draft';
@@ -305,8 +322,9 @@
       <div class="listing-review-identity">${window.ProviderIdentity?.render(item.provider_identity)||''}${reviewBadge(status)}</div>
       <p data-listing-stale class="listing-review-notice hidden" role="status"></p>
       <div class="listing-review-gallery">${images.length?`<a class="listing-main-photo" href="${escapeHtml(images[review.image]||images[0])}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(images[review.image]||images[0])}" alt="${escapeHtml(item.title)} — selected photo"></a><div class="listing-review-thumbnails" aria-label="Listing photos">${images.map((url,index)=>`<button type="button" data-listing-photo="${index}" aria-label="View photo ${index+1}" aria-pressed="${index===review.image}"><img src="${escapeHtml(url)}" alt="" loading="lazy"></button>`).join('')}</div>`:'<div class="listing-no-photo">No photos supplied</div>'}</div>
-      <dl class="listing-review-facts">${field('Price',price)}${product?field('Stock',item.inventory_count)+field('SKU',item.sku)+field('Payment options',item.payment_mode):field('Service type',(item.listing_type||'').replaceAll('_',' '))+field('Category',item.category)}${field('Location',[item.city,item.state,item.country_code].filter(Boolean).join(', '))}${product&&item.compare_at_price?field('Previous price',`${item.currency_code||''} ${format(item.compare_at_price)}`):''}${field('Review status',status)}</dl>
+      <dl class="listing-review-facts">${field('Price',price)}${product?field('Stock',item.inventory_count)+field('SKU',item.sku)+field('Payment options',item.payment_mode):field('Service type',(item.listing_type||'').replaceAll('_',' '))+field('Category',item.category)}${field('Location',product?[item.inventory_location,item.inventory_city,item.inventory_country_code].filter(Boolean).join(', '):[item.address_line,item.city,item.state,item.country_code].filter(Boolean).join(', '))}${product&&item.compare_at_price?field('Previous price',`${item.currency_code||''} ${format(item.compare_at_price)}`):''}${field('Review status',status)}</dl>
       <section class="listing-review-description"><h4>Description</h4><p>${escapeHtml(item.description||'No description supplied.')}</p></section>
+      ${listingBuyerDetails(item,product)}
       ${product?`<section class="listing-review-description"><h4>Delivery and buyer prices</h4>${merchantBuyerPriceSummary(item)||'<p>No delivery areas supplied.</p>'}</section>`:`<section class="listing-review-description"><h4>Changes since last approval</h4>${window.ListingReview?.render(item)||'<p>Change history unavailable.</p>'}</section>`}
       ${item.moderation_notes?`<section class="listing-review-description"><h4>Moderation notes</h4><p>${escapeHtml(item.moderation_notes)}</p></section>`:''}
       <div class="review-document-actions listing-review-actions">${[['approved','Approve '+config.label.toLowerCase()],['rejected','Request changes'],['suspended','Suspend']].map(([value,label])=>`<button type="button" data-${product?'product':'listing'}-status="${value}" data-id="${escapeHtml(item.id)}" class="${value==='approved'?'':'danger-button'}">${label}</button>`).join('')}</div>

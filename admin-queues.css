@@ -30,3 +30,7 @@
 
 /* Other long work lists: cap the height and scroll inside. */
 #xpWithdrawalList,#communityAdminRows{max-height:75vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+
+/* Colour, size and "included" chips in the listing review. */
+.listing-detail-chips{display:flex;flex-wrap:wrap;gap:6px}
+.listing-detail-chips span{padding:3px 10px;border:1px solid var(--dashboard-line,#31574d);border-radius:999px;font-size:12px}
