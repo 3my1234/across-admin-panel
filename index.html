@@ -18,6 +18,32 @@
       html.admin-session-restoring #dashboard {
         display: none !important;
       }
+      html.admin-opening #dashboard { visibility: hidden; }
+      .tab-panel.panel-loading { position: relative; min-height: 260px; }
+      .tab-panel.panel-loading > * { visibility: hidden; }
+      .tab-panel.panel-loading::before {
+        content: "Loading…";
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: start center;
+        padding-top: 96px;
+        color: #52605c;
+        font: 600 14px/1.4 system-ui, sans-serif;
+      }
+      :root[data-theme="dark"] .tab-panel.panel-loading::before { color: #b5c0bc; }
+      :root[data-theme="dark"].admin-opening body::before { background: #111815; color: #b5c0bc; }
+      html.admin-opening body::before {
+        content: "Opening your dashboard…";
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #f7faf9;
+        color: #52605c;
+        font: 600 14px/1.4 system-ui, sans-serif;
+        z-index: 50;
+      }
       html.admin-session-restoring body::before {
         content: "Restoring secure session…";
         position: fixed;
@@ -37,15 +63,15 @@
       }
     </script>
     <link rel="stylesheet" href="./styles.20260927.css?v=20261011-chat-app" />
-    <script src="./admin-role-policy.js?v=jobs-117" defer></script>
-<script src="./app.20260927.js?v=review-88f5d2fe9528" defer></script>
+    <script src="./admin-role-policy.js?v=roles-20261204" defer></script>
+<script src="./app.20260927.js?v=signout-20261204" defer></script>
     <script src="./catalog-live.js?v=20261005-page-refresh" defer></script>
-    <script src="./waitlist-admin.js?v=20261009-launch" defer></script>
-    <script src="./xp-withdrawals.js?v=20261025-roles-20261017-operations" defer></script>
+    <script src="./waitlist-admin.js?v=roles-20261204" defer></script>
+    <script src="./xp-withdrawals.js?v=roles-20261204" defer></script>
     <script src="./listing-review.js?v=20261012-review" defer></script>
-    <script src="./provider-admin.js?v=legacy-f0265925d3ec" defer></script>
-    <script src="./jobs-admin.js?v=jobs-117" defer></script>
-    <script src="./community-admin.js?v=20261025-roles-20261017-reports" defer></script>
+    <script src="./provider-admin.js?v=roles-20261204" defer></script>
+    <script src="./jobs-admin.js?v=roles-20261204" defer></script>
+    <script src="./community-admin.js?v=roles-20261204" defer></script>
   <link rel="stylesheet" href="./theme.css?v=20261012-theme-ready" />
     <link rel="stylesheet" href="./dashboard.css?v=20261012-review" />
 <link rel="stylesheet" href="provider-identity.css?v=1" />
@@ -239,7 +265,10 @@
                   Role
                   <select name="role">
                     <option value="support_admin">Support</option>
-<option value="moderation_admin">Moderation</option>
+<option value="verification_admin">Provider verification</option>
+<option value="listings_admin">Listings review</option>
+<option value="safety_admin">Safety and complaints</option>
+<option value="moderation_admin">Moderation lead (all review work)</option>
 <option value="finance_admin">Finance</option>
 <option value="ads_admin">Advertising</option>
 <option value="catalog_admin">Marketplace Admin (broad legacy access)</option>
@@ -787,5 +816,6 @@
 
 <dialog id="adminAccessDialog"><form id="adminAccessForm" class="stack"><h2>Change staff access</h2><p id="adminAccessTarget"></p><label>Role<select name="role" id="adminAccessRole"></select></label><p id="adminAccessRoleHelp"></p><label><input name="is_active" type="checkbox"/>Account enabled</label><p id="adminAccessError" role="alert"></p><button type="submit">Save access</button><button type="button" id="cancelAdminAccess">Cancel</button></form></dialog>
 <script src="./admin-role-workspaces.js?v=20261025" defer></script>
+<link rel="stylesheet" href="./admin-queues.css?v=20261202" /><script src="./admin-queues.js?v=20261201" defer></script>
   </body>
 </html>

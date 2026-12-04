@@ -1,6 +1,6 @@
 (() => {
  const oldAllowed=allowedTabsForRole;
- allowedTabsForRole=(role=state.role)=>role==="super_admin"?[...oldAllowed(role),"waitlist"]:oldAllowed(role);
+ allowedTabsForRole=(role=state.role)=>oldAllowed(role); // pages per role live in admin-role-policy.js
  const oldLoad=loadTabData;
  loadTabData=(tab,options={})=>tab==="waitlist"?loadWaitlist():oldLoad(tab,options);
  async function loadWaitlist(){

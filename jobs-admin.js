@@ -6,7 +6,7 @@
   let rows=[],selected=null,cursor='',readVersion=0,detailVersion=0,busy=false,actor='',filterTimer;
   const esc=value=>escapeHtml(String(value??''));
   const message=(text,error=false)=>{setText('jobsFeedback',text);document.getElementById('jobsFeedback').setAttribute('role',error?'alert':'status');};
-  const allowed=()=>['super_admin','catalog_admin','moderation_admin'].includes(state.role)&&Boolean(state.token);
+  const allowed=()=>allowedTabsForRole().includes('jobs')&&Boolean(state.token);
   const current=()=>allowed()&&state.activeTab==='jobs';
   const status=job=>job.effective_status||job.status;
   const badge=value=>`<span class="jobs-badge jobs-badge-${esc(value)}">${esc(value.replaceAll('_',' '))}</span>`;
