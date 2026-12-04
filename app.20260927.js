@@ -1,8 +1,44 @@
 const DEFAULT_API_URL = "https://api.atlxpres.com";
 // A fast session response can arrive before later deferred feature scripts.
 // Initial loading must use their installed tab handlers after parsing finishes.
-const adminWorkspaceReady = document.readyState === "complete" ? Promise.resolve() :
-  new Promise(resolve => document.addEventListener("DOMContentLoaded", resolve, { once: true }));
+const adminWorkspaceReady = (document.readyState === "complete" ? Promise.resolve() :
+  new Promise(resolve => document.addEventListener("DOMContentLoaded", resolve, { once: true }))).then(installFirstLoadCover);
+
+// A page is shown only once its own fresh data has arrived, so an admin never sees
+// an empty, half-built or old page first. This applies to the first visit to each
+// page per sign-in; later refreshes update in place. Never covers for more than 6 s.
+const loadedPanels = new Set();
+function coverPanelUntil(tab, work) {
+  const panel = document.querySelector(`.tab-panel[data-panel="${tab}"]`);
+  if (!panel || loadedPanels.has(tab)) return work;
+  panel.classList.add("panel-loading");
+  panel.setAttribute("aria-busy", "true");
+  const uncover = () => { panel.classList.remove("panel-loading"); panel.removeAttribute("aria-busy"); };
+  const timer = setTimeout(uncover, 6000);
+  return Promise.resolve(work).then((value) => { loadedPanels.add(tab); return value; }).finally(() => { clearTimeout(timer); uncover(); });
+}
+// Runs after every feature script has added its page loaders, so it wraps them all.
+function installFirstLoadCover() {
+  const inner = loadTabData;
+  loadTabData = (tab, options) => coverPanelUntil(tab, Promise.resolve().then(() => inner(tab, options)));
+}
+// Sign-in and reopen: keep one calm "Opening your dashboard" screen until the role's
+// pages are set and the first page has its data, then show everything at once.
+async function openDashboard() {
+  const root = document.documentElement;
+  root.classList.add("admin-opening");
+  renderSession();
+  const timer = setTimeout(() => root.classList.remove("admin-opening"), 6000);
+  try {
+    await loadDashboard({ force: true });
+  } catch (error) {
+    if (error?.status === 401) throw error;
+    showListError(state.activeTab, error);
+  } finally {
+    clearTimeout(timer);
+    root.classList.remove("admin-opening");
+  }
+}
 
 function resolveSavedApiUrl() {
   const saved = localStorage.getItem("across.admin.apiUrl");
@@ -109,8 +145,7 @@ $("loginButton").addEventListener("click", async () => {
     localStorage.setItem("across.admin.fullName", state.fullName);
     hydrateAdminCache();
     initializeAdminDrafts();
-    renderSession();
-    await loadDashboard({ force: true });
+    await openDashboard();
     startAdminActivityPolling();
   } catch (error) {
     setText("authError", error.message);
@@ -606,7 +641,7 @@ function renderAdminsTable() {
       <td>${format(admin.created_at)}</td>
       ${canManageAdmins ? `<td class="table-actions">
         <button type="button" class="secondary-button" data-action="reset-admin-password" data-id="${admin.id}">Reset password</button>
-        <button type="button" class="danger-button" data-action="delete-admin" data-id="${admin.id}">Disable admin</button>
+        <button type="button" class="danger-button" data-action="delete-admin" data-id="${admin.id}">Delete admin</button>
       </td>` : ""}
     `;
     tbody.appendChild(row);
@@ -689,7 +724,7 @@ function renderAdminCards(rows) {
         <p class="mobile-card-meta">${admin.is_active ? "Active" : "Inactive"} · ${format(admin.created_at)}</p>
         ${canManageAdmins ? `<div class="mobile-card-actions">
           <button type="button" class="secondary-button" data-action="reset-admin-password" data-id="${admin.id}">Reset password</button>
-          <button type="button" class="danger-button" data-action="delete-admin" data-id="${admin.id}">Disable admin</button>
+          <button type="button" class="danger-button" data-action="delete-admin" data-id="${admin.id}">Delete admin</button>
         </div>` : ""}
       </article>
     `)
@@ -1131,7 +1166,13 @@ async function deleteAdmin(adminId) {
     return;
   }
   const confirmed = window.confirm(
-    `Disable admin "${admin.full_name}"? Their access will be revoked. You can enable the account again through Manage access.`
+    `Delete admin "${admin.full_name}" (${admin.email})?
+
+This removes their sign-in and every permission straight away, and frees the email. It cannot be undone; to bring them back you create a new admin.
+
+Their name stays on past work (documents they reviewed, listings they approved) so history is kept.
+
+To pause someone instead, use Manage access and untick "Account enabled".`
   );
   if (!confirmed) {
     return;
@@ -1141,7 +1182,7 @@ async function deleteAdmin(adminId) {
     await request(`/api/v1/admin/admins/${adminId}`, { method: "DELETE" });
     await loadAdminDirectory();
     $("adminStatus").className = "success";
-    setText("adminStatus", `Disabled ${admin.full_name}. Their account history is retained.`);
+    setText("adminStatus", `Deleted ${admin.full_name}. They can no longer sign in; their name stays on past work.`);
   } catch (error) {
     $("adminStatus").className = "error";
     setText("adminStatus", error.message);
@@ -1170,7 +1211,10 @@ function roleLabel(value) {
       return "Super Admin";
     case "catalog_admin": return "Marketplace Admin";
     case "support_admin": return "Support";
-    case "moderation_admin": return "Moderation";
+    case "moderation_admin": return "Moderation lead";
+    case "verification_admin": return "Provider verification";
+    case "listings_admin": return "Listings review";
+    case "safety_admin": return "Safety and complaints";
     case "finance_admin": return "Finance";
     case "ads_admin": return "Advertising";
     default:
@@ -1267,8 +1311,7 @@ async function restoreSession() {
     localStorage.setItem("across.admin.fullName", state.fullName);
     hydrateAdminCache();
     initializeAdminDrafts();
-    renderSession();
-    await loadDashboard({ force: true });
+    await openDashboard();
     startAdminActivityPolling();
   } catch (error) {
     if (error.status === 401) {
@@ -1301,6 +1344,7 @@ function logout() {
   }
   clearAdminCache();
   clearAdminDrafts();
+  loadedPanels.clear();
   renderSession();
 }
 

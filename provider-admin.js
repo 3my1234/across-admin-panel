@@ -520,7 +520,7 @@
   configureRoleUi();
   window.watchCatalogChanges({
     url: `${state.apiUrl}/api/v1/catalog/version`,
-    enabled: () => Boolean(state.token && ["service-moderation","product-moderation"].includes(state.activeTab) && ["super_admin", "catalog_admin"].includes(state.role)),
+    enabled: () => Boolean(state.token && ["service-moderation","product-moderation"].includes(state.activeTab) && allowedTabsForRole().includes(state.activeTab)),
     refresh: async () => {
       if (document.querySelector("#editListingDialog[open], #editProductDialog[open]") || document.querySelector("[data-product-status]:disabled")) return false;
       const results = await Promise.all([state.activeTab === "product-moderation" ? loadMerchantProducts({ reset: true }) : loadProviderListings({ reset: true })]);

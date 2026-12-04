@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
  const run=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value};
  try{
  await send('Page.enable');await send('Network.enable');await send('Network.setCacheDisabled',{cacheDisabled:true});
- for(const role of ['super_admin','catalog_admin','support_admin','moderation_admin','finance_admin','ads_admin']){
+ for(const role of ['super_admin','catalog_admin','support_admin','moderation_admin','verification_admin','listings_admin','safety_admin','finance_admin','ads_admin']){
  const init=await send('Page.addScriptToEvaluateOnNewDocument',{source:`
  localStorage.clear();sessionStorage.clear();localStorage.setItem('across.admin.token','synthetic');localStorage.setItem('across.admin.role','super_admin');localStorage.setItem('across.admin.activeTab','admins');
  window.__requests=[];window.__holdPatch=false;window.__pendingPatch=null;
@@ -30,7 +30,7 @@ const assert=require('node:assert/strict');
  const visible=await run(`[...document.querySelectorAll('.side-nav [data-tab]')].filter(n=>!n.classList.contains('hidden')).map(n=>n.dataset.tab)`);
  assert.equal(visible.includes('admins'),role==='super_admin',role+' admin navigation');
  const calls=await run(`__requests.map(r=>r.url)`);
- if(['support_admin','moderation_admin','finance_admin','ads_admin'].includes(role))assert.equal(calls.some(u=>u.includes('/business-overview')||u.includes('/admin/admins')||u.includes('/ops/queue-health')),false,role+' startup privacy');
+ if(['support_admin','moderation_admin','verification_admin','listings_admin','safety_admin','finance_admin','ads_admin'].includes(role))assert.equal(calls.some(u=>u.includes('/business-overview')||u.includes('/admin/admins')||u.includes('/ops/queue-health')),false,role+' startup privacy');
  assert.ok(await run(`allowedTabsForRole().includes(state.activeTab)`),role+' permitted landing');
  if(role!=='super_admin'){
   const before=await run(`__requests.filter(r=>r.url.includes("/admin/admins")).length`);await run(`loadTabData('admins')`);assert.equal(await run(`__requests.filter(r=>r.url.includes("/admin/admins")).length`),before,role+' forced unauthorized navigation');
@@ -55,7 +55,7 @@ if(role==='super_admin'){
   assert.equal(await run(`!!document.querySelector('#xpWithdrawalList option[value="paid"]')`),false);
   assert.match(await run(`$('xpWithdrawalList').textContent`),/Super Admin/);
  }
- if(['moderation_admin','finance_admin','ads_admin'].includes(role)){
+ if(['moderation_admin','verification_admin','listings_admin','safety_admin','finance_admin','ads_admin'].includes(role)){
  const before=await run(`__requests.length`);await run(`document.querySelector('.atl-settings-button').click();new Promise(r=>setTimeout(r,25))`);
  assert.equal(await run(`__requests.length`),before,role+' settings do not request chat permissions');
  assert.equal(await run(`document.querySelector('.receipt-preferences').classList.contains('hidden')`),true);await run(`document.querySelector('.atl-settings').close()`);

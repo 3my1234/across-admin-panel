@@ -1,7 +1,7 @@
 /* Super-admin reviewed bank payouts. This page records transfers; it never sends money. */
 (() => {
  const oldAllowed=allowedTabsForRole;
- allowedTabsForRole=(role=state.role)=>["super_admin","finance_admin"].includes(role)?[...oldAllowed(role),"xp-withdrawals"]:oldAllowed(role);
+ allowedTabsForRole=(role=state.role)=>oldAllowed(role); // pages per role live in admin-role-policy.js
  const oldLoad=loadTabData;
  loadTabData=(tab,options={})=>tab==="xp-withdrawals"?loadWithdrawals():oldLoad(tab,options);
  let generation=0;
