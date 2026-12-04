@@ -1329,6 +1329,9 @@ async function restoreSession() {
 }
 
 function logout() {
+  // Close Settings (where Sign out lives) and any other open window, so the sign-in page shows.
+  document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
+  $("adminNotificationPanel")?.classList.add("hidden");
   stopAdminActivityPolling();
   ticketListSequence++; ticketRequestSequence++; ticketListBusy = false;
   ticketCache.clear();state.supportTickets = []; ticketHistory = []; ticketCursor = ""; ticketListCursor = ""; currentTicketId = null;
