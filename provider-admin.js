@@ -212,6 +212,8 @@
     cell.querySelector('[data-close-provider-review]').onclick=()=>closeProviderReview(row);
     try {
       const data=await request(`/api/v1/admin/providers/${providerID}/verification-documents`);
+      // Drivers also give vehicle details; older servers without them simply show nothing.
+      if(data.is_driver){try{data.vehicle_review=await request(`/api/v1/admin/providers/${providerID}/vehicle`);}catch{data.vehicle_review=null;}}
       if(actor!==state.token||!row.isConnected||row.dataset.providerReviewOpen!==providerID||row.dataset.documentRevision!==revision)return;
       providerReviewData.set(row,data);renderDocumentWorkspace(row,data);
     }catch(error){if(actor===state.token&&row.isConnected&&row.dataset.providerReviewOpen===providerID&&row.dataset.documentRevision===revision){cell.textContent=error.message;const close=document.createElement('button');close.textContent='Close document review';close.className='secondary-button';close.onclick=()=>closeProviderReview(row);cell.append(close);}}
@@ -227,6 +229,7 @@
     cell.innerHTML=`<div class="review-heading"><div><h3>Document review</h3><h2>${escapeHtml(item.business_name||data.driver_name||'Provider')}</h2><p>${escapeHtml(data.is_driver?'Driver / rider':(item.provider_type||'Provider').replaceAll('_',' '))} · ${escapeHtml([item.city,item.state].filter(Boolean).join(', ')||'Location not supplied')}</p></div><button type="button" data-close-provider-review="${escapeHtml(providerID)}" class="secondary-button" aria-label="Close document review">Close</button></div>
       <div class="review-progress"><strong>${model.approved} of ${model.rows.length} required documents approved</strong><progress aria-label="Required documents approved" value="${model.approved}" max="${Math.max(1,model.rows.length)}"></progress></div>
       <div class="review-document-list"><table><thead><tr><th>Document</th><th>Status</th><th>Action</th></tr></thead><tbody>${model.rows.map(entry=>`<tr class="${selected?.id===entry.doc?.id&&entry.doc?'selected-document':''}"><td><strong>${escapeHtml(documentNames[entry.kind]||entry.kind)}</strong>${entry.kind==='drivers_license'?'<small>Also serves as ID</small>':''}</td><td>${reviewBadge(entry.status)}</td><td>${entry.doc?`<button type="button" class="secondary-button" data-select-document="${escapeHtml(entry.doc.id)}" aria-pressed="${selected?.id===entry.doc.id}">${entry.approved?'View':'Review'}</button>`:'<span class="muted">Not submitted</span>'}</td></tr>`).join('')}</tbody></table></div>
+      ${vehicleReviewSection(providerID,data)}
       ${selected?`<section class="review-document-preview" aria-label="Selected verification document"><div class="review-original"><a ${safeURL(selected)?`href="${safeURL(selected)}"`:''} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${safeURL(selected)&&!new URL(selected.document_url).pathname.toLowerCase().endsWith('.pdf')?`<img src="${safeURL(selected)}" alt="Selected document preview" referrerpolicy="no-referrer">`:'<span aria-hidden="true">▤</span>'}</a></div><div class="review-preview-copy"><h4>${escapeHtml(documentLabel(selected))}</h4><p>Expiry entered by applicant: ${escapeHtml(selected.expires_on||'Not supplied')}</p><p>Account owner / driver name: ${name}</p>${safeURL(selected)?`<a href="${safeURL(selected)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open original ↗</a>`:'<p>Original unavailable. Reload the review to request a fresh authorized link.</p>'}${selected.review_notes?`<p>${escapeHtml(selected.review_notes)}</p>`:''}</div>
       ${evidence?`<label class="review-evidence"><input type="checkbox" data-driver-evidence="${escapeHtml(selected.id)}"> ${data.legacy_driver_screening?'I reviewed the original licence, vehicle and plate evidence. This provider retains the earlier checklist; a newly entered expiry date is not required.':'I reviewed the original evidence: the face matches the licence, the vehicle/plate match the registration, and any expiry date matches the document.'}</label>`:''}
       <div class="review-document-actions"><button type="button" data-review-doc="${escapeHtml(selected.id)}" data-provider="${escapeHtml(providerID)}" data-status="approved">Approve document</button><button type="button" data-review-doc="${escapeHtml(selected.id)}" data-provider="${escapeHtml(providerID)}" data-status="rejected" class="danger-button">Request resubmission</button></div></section>`:'<div class="provider-review-empty">No documents uploaded yet.</div>'}
@@ -237,8 +240,35 @@
     cell.querySelector('[data-close-provider-review]').onclick=()=>closeProviderReview(row);
     cell.querySelectorAll('[data-select-document]').forEach(button=>button.onclick=()=>{if(row.dataset.reviewBusy==='true')return;row.dataset.selectedDocument=button.dataset.selectDocument;renderDocumentWorkspace(row,data);});
     cell.querySelectorAll('[data-review-doc]').forEach(button=>button.onclick=()=>reviewDocument(providerID,button.dataset.reviewDoc,button.dataset.status));
+    cell.querySelectorAll('[data-review-vehicle]').forEach(button=>button.onclick=()=>reviewVehicle(providerID,button.dataset.reviewVehicle));
     cell.querySelectorAll('[data-provider-status]').forEach(button=>button.onclick=()=>moderateProvider(providerID,button.dataset.providerStatus));
     cell.querySelectorAll('.review-original img').forEach(img=>img.onerror=()=>{img.remove();});
+  }
+  const vehicleTypeNames={saloon:'Saloon car',suv:'SUV / Jeep',minivan:'Minivan / Bus',pickup:'Pickup / Truck',tricycle:'Tricycle (Keke)',motorcycle:'Motorcycle'};
+  // Vehicle details customers see next to the driver: checked against the vehicle and plate photos.
+  function vehicleReviewSection(providerID,data){
+    if(!data.is_driver||data.vehicle_review===undefined)return '';
+    const review=data.vehicle_review,v=review?.vehicle;
+    if(!review)return '<section class="review-vehicle" aria-label="Vehicle details"><h4>Vehicle details</h4><p class="muted">Vehicle details could not be loaded. Reload the review.</p></section>';
+    if(!v)return `<section class="review-vehicle" aria-label="Vehicle details"><h4>Vehicle details</h4><p>Not given yet.${review.required_to_go_online?' This driver cannot go online until they add them.':' This driver was approved earlier and can still go online; the app asks them to add the details.'}</p></section>`;
+    return `<section class="review-vehicle" aria-label="Vehicle details"><h4>Vehicle details ${reviewBadge(v.status)}</h4>
+      <table><tbody><tr><th>Type</th><td>${escapeHtml(vehicleTypeNames[v.vehicle_type]||v.vehicle_type)}</td></tr><tr><th>Make and model</th><td>${escapeHtml(v.make_model)}</td></tr><tr><th>Colour</th><td>${escapeHtml(v.colour)}</td></tr><tr><th>Plate number</th><td><strong>${escapeHtml(v.plate_number)}</strong></td></tr></tbody></table>
+      ${v.review_notes?`<p>Last note to driver: ${escapeHtml(v.review_notes)}</p>`:''}
+      <p class="muted">Open the vehicle photo and plate photo above. Approve only if the type, colour, model and plate number all match. Customers see these details next to the driver.</p>
+      <div class="review-document-actions"><button type="button" data-review-vehicle="approved" ${v.status==='approved'?'disabled':''}>Approve vehicle details</button><button type="button" class="danger-button" data-review-vehicle="rejected">Ask driver to correct</button></div></section>`;
+  }
+  async function reviewVehicle(providerID,status){
+    const row=$(`provider-docs-${providerID}`),actor=state.token;
+    if(!row||row.dataset.reviewBusy==='true'||providerReviewOwners.get(row)!==actor)return;
+    let notes='';
+    if(status==='rejected'){notes=prompt('What must the driver correct? They will see this message.','');if(notes===null)return;if(!notes.trim()){providerFeedback('providerStatus','Write what the driver must correct.','error');return;}}
+    const controls=Array.from(row.querySelectorAll('button'),button=>[button,button.disabled]);
+    row.dataset.reviewBusy='true';controls.forEach(([button])=>button.disabled=true);
+    try{await request(`/api/v1/admin/providers/${providerID}/vehicle`,{method:'PATCH',body:{status,notes}});
+      providerFeedback('providerStatus',status==='approved'?'Vehicle details approved. Customers can now see them.':'The driver has been asked to correct their vehicle details.','success');
+      delete row.dataset.reviewBusy;if(actor===state.token&&row.isConnected&&row.dataset.providerReviewOpen===providerID)await loadProviderDocuments(providerID);
+    }catch(error){if(actor===state.token)providerFeedback('providerStatus',error.message,'error');}
+    finally{delete row.dataset.reviewBusy;if(actor===state.token&&row.isConnected)controls.forEach(([button,disabled])=>{if(button.isConnected)button.disabled=disabled;});}
   }
   async function reviewDocument(providerID,documentID,status) {
     const row=$(`provider-docs-${providerID}`),actor=state.token;

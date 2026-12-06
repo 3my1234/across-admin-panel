@@ -32,3 +32,17 @@ const oldData={required_documents:oldKinds,items:oldKinds.map(document_type=>({d
 assert.equal(reviewModel(oldData).ready,false);
 assert.equal(reviewModel({...oldData,legacy_driver_screening:true}).ready,true);
 assert.equal(reviewModel({...oldData,legacy_driver_screening:true,items:[...oldData.items.slice(1),{document_type:'drivers_license',status:'rejected'}]}).ready,false);
+
+// Vehicle details: shown with the driver's documents, approved only after comparing photos.
+{
+  const source=require('fs').readFileSync('provider-admin.js','utf8');
+  const start=source.indexOf('const vehicleTypeNames'),end=source.indexOf('async function reviewVehicle');
+  const section=new Function('escapeHtml','reviewBadge',source.slice(start,end)+';return vehicleReviewSection;')(v=>String(v).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),status=>`[${status}]`);
+  assert.equal(section('p',{is_driver:false}),'','not for other providers');
+  assert.match(section('p',{is_driver:true,vehicle_review:{vehicle:null,required_to_go_online:true}}),/cannot go online until they add them/);
+  assert.match(section('p',{is_driver:true,vehicle_review:{vehicle:null,required_to_go_online:false}}),/approved earlier and can still go online/);
+  const html=section('p',{is_driver:true,vehicle_review:{vehicle:{vehicle_type:'minivan',make_model:'<b>Sienna</b>',colour:'Silver',plate_number:'ABC 123 DE',status:'pending',review_notes:''}}});
+  assert.match(html,/Minivan \/ Bus/);assert.match(html,/ABC 123 DE/);assert.ok(!html.includes('<b>Sienna'),'escaped');assert.match(html,/data-review-vehicle="approved" >/);assert.match(html,/Ask driver to correct/);
+  assert.match(section('p',{is_driver:true,vehicle_review:{vehicle:{vehicle_type:'saloon',make_model:'Corolla',colour:'Red',plate_number:'XYZ 1',status:'approved',review_notes:''}}}),/data-review-vehicle="approved" disabled/);
+  console.log('Vehicle details review passed.');
+}
