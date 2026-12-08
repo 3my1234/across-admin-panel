@@ -72,3 +72,21 @@ body.providers-view .jobs-review-layout{grid-template-columns:minmax(300px,1.1fr
 .jobs-facts{margin:0}.jobs-facts>div{display:flex;gap:20px;padding:13px 0;border-bottom:1px solid #31574d}.jobs-facts dt{font-weight:700;min-width:140px}.jobs-facts dd{margin:0;overflow-wrap:anywhere}.jobs-description{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.jobs-reports{display:grid;gap:10px}.jobs-report{padding:14px;border:1px solid #31574d;border-radius:12px;overflow-wrap:anywhere}.jobs-danger{background:#572b32!important;color:#ff969e!important;border-color:#ef6e7e!important}#jobReview{display:grid;gap:15px}#jobReview h2,#jobReview h3{margin:0}#jobReview textarea{min-height:90px}#jobReview details{padding:15px;border:1px solid #31574d;border-radius:12px}
 @media(max-width:1050px){body.providers-view .jobs-review-layout{grid-template-columns:1fr}.jobs-facts>div{flex-wrap:wrap;gap:6px}}
 .review-vehicle{border:1px solid var(--dashboard-line,#dcece4);border-left:5px solid var(--provider-green,#087b58);border-radius:10px;padding:10px 14px;margin:10px 0}.review-vehicle h4{display:flex;gap:8px;align-items:center;margin:0 0 6px}.review-vehicle table{width:auto;min-width:320px}.review-vehicle th{text-align:left;padding:3px 14px 3px 0;font-weight:600}.review-vehicle td{padding:3px 0}
+
+/* Subscription plans: one card per plan, 1 per row on narrow screens, up to 4 on wide ones. */
+.plan-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;align-items:start}
+.plan-card{border:1px solid var(--line,#dfe5e2);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--surface,#fff);min-width:0}
+.plan-card.removed{opacity:.6}
+.plan-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.plan-card h3{margin:0;font-size:1.25rem}
+.plan-prices{display:flex;flex-direction:column;gap:4px}
+.plan-prices p{margin:0}
+.plan-prices strong{font-size:1.3rem}
+.plan-warning{margin:0;color:#b42318;font-weight:700}
+.plan-features summary{cursor:pointer;font-weight:600}
+.plan-features ul{margin:8px 0 0;padding-left:18px}
+.plan-card > .muted{margin:0}
+.plan-actions{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line,#dfe5e2);padding-top:10px}
+.plan-actions label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.plan-actions input{width:100%;box-sizing:border-box}
+.plan-buttons{display:flex;flex-wrap:wrap;gap:8px}

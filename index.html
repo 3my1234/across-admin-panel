@@ -78,7 +78,7 @@
 <script src="provider-identity.js?v=1" defer></script>
 <link rel="stylesheet" href="./settings.css?v=20261015" />
 <script src="./settings.js?v=20261025-roles" defer></script>
-<link rel="stylesheet" href="./admin-providers.css?v=vehicle-20261206"/>
+<link rel="stylesheet" href="./admin-providers.css?v=plan-cards-20261208"/>
 <link rel="stylesheet" href="./admin-operations.css?v=20261017-analytics"/>
 <script src="./admin-operations.js?v=20261017-workspace" defer></script>
 <link rel="stylesheet" href="./admin-analytics.css?v=20261017" />
@@ -456,7 +456,7 @@
               <p id="providerAccessStatus" class="muted">Free: one listing total across all provider categories. Document approval is required for publication.</p>
               <p class="muted">Monthly cards renew automatically. Yearly subscriptions are prepaid by card or transfer; transfers also support 3 or 6 months. Yearly pricing includes a 10% discount.</p>
           <p id="providerPlansStatus" class="muted"></p>
-              <div class="table-wrap"><table id="providerPlansTable"></table></div>
+              <div id="providerPlansTable" class="plan-cards" aria-live="polite"></div>
               <details class="panel">
                 <summary><strong>Create a new subscription tier (optional)</strong></summary>
                 <p>Basic, Growth, Business and Diamond already exist. To link their Flutterwave IDs, use the existing tier rows above. This form is only for adding another tier.</p>

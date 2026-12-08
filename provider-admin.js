@@ -481,14 +481,19 @@
   function renderProviderPlans() {
     const table = $("providerPlansTable");
     if (!table) return;
-    table.innerHTML = `<thead><tr><th>Plan</th><th>Monthly price</th><th>Yearly price</th><th>Posts total</th><th>Flutterwave</th><th>Status</th><th>Action</th></tr></thead><tbody>${state.providerPlans.map((plan) => `<tr>
-      <td><strong>${escapeHtml(plan.name)}</strong><br><span class="muted">${escapeHtml(plan.code)}</span></td>
-      <td>NGN ${Number(plan.amount_ngn || 0).toLocaleString()} / ${escapeHtml(plan.billing_interval || "month")}${plan.is_active && plan.gateway_plan_status === "unavailable" ? '<br><span class="muted">Flutterwave price could not be checked</span>' : plan.is_active && plan.gateway_price_matches === false && plan.gateway_plan_amount_ngn != null ? `<br><strong>Flutterwave: NGN ${Number(plan.gateway_plan_amount_ngn).toLocaleString()} — mismatch</strong>` : ""}</td>
-      <td>${plan.yearly_amount_ngn!=null?`NGN ${Number(plan.yearly_amount_ngn).toLocaleString()} / year<br><span class="muted">Save ${Number(plan.yearly_discount_percent)}% (${Number(plan.yearly_savings_ngn).toLocaleString()}) - prepaid</span>`:"Available after the pricing update"}</td><td>${Number(plan.listing_limit || 0).toLocaleString()}<ul>${(window.ProviderTierBenefits?.lines(plan)||[]).map(line=>`<li>${escapeHtml(line)}</li>`).join('')}</ul></td>
-      <td>${escapeHtml(String(plan.flutterwave_plan_id || "Not configured"))}</td>
-      <td><span class="status-pill ${plan.is_active ? "active" : "inactive"}">${plan.is_active ? "ACTIVE" : "REMOVED"}</span></td>
-      <td>${plan.is_active ? `<label>New monthly price NGN <input type="number" min="1" step="1" value="${Number(plan.amount_ngn || 0)}" data-new-price="${plan.id}" style="max-width:7rem" /></label><label>Existing Flutterwave plan ID (optional)<input type="number" min="1" step="1" data-link-plan="${plan.id}" placeholder="Plan ID" style="max-width:8rem" /></label><button type="button" data-change-price="${plan.id}">Save price / link plan</button><button type="button" class="danger-button" data-deactivate-plan="${plan.id}">Remove from sale</button>` : "-"}</td>
-    </tr>`).join("") || `<tr><td colspan="7">No subscription plans configured.</td></tr>`}</tbody>`;
+    // One card per plan: name, status and prices on top, features folded away, price controls always visible.
+    table.innerHTML = state.providerPlans.map((plan) => {
+      const features = window.ProviderTierBenefits?.lines(plan) || [];
+      const warning = plan.is_active && plan.gateway_plan_status === "unavailable" ? '<p class="muted">Flutterwave price could not be checked</p>' : plan.is_active && plan.gateway_price_matches === false && plan.gateway_plan_amount_ngn != null ? `<p class="plan-warning">Flutterwave: NGN ${Number(plan.gateway_plan_amount_ngn).toLocaleString()} — mismatch</p>` : "";
+      return `<article class="plan-card${plan.is_active ? "" : " removed"}">
+      <header><div><h3>${escapeHtml(plan.name)}</h3><span class="muted">${escapeHtml(plan.code)}</span></div><span class="status-pill ${plan.is_active ? "active" : "inactive"}">${plan.is_active ? "ACTIVE" : "REMOVED"}</span></header>
+      <div class="plan-prices"><p><strong>NGN ${Number(plan.amount_ngn || 0).toLocaleString()}</strong> / ${escapeHtml(plan.billing_interval || "month")}</p><p>${plan.yearly_amount_ngn != null ? `<strong>NGN ${Number(plan.yearly_amount_ngn).toLocaleString()}</strong> / year<br><span class="muted">Save ${Number(plan.yearly_discount_percent)}% (NGN ${Number(plan.yearly_savings_ngn).toLocaleString()}) - prepaid</span>` : '<span class="muted">Yearly: available after the pricing update</span>'}</p></div>
+      ${warning}
+      <details class="plan-features"><summary>Show features (${Number(plan.listing_limit || 0).toLocaleString()} posts total)</summary><ul>${features.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul></details>
+      <p class="muted">Flutterwave plan: ${escapeHtml(String(plan.flutterwave_plan_id || "Not configured"))}</p>
+      ${plan.is_active ? `<div class="plan-actions"><label>New monthly price NGN <input type="number" min="1" step="1" value="${Number(plan.amount_ngn || 0)}" data-new-price="${plan.id}" /></label><label>Existing Flutterwave plan ID (optional)<input type="number" min="1" step="1" data-link-plan="${plan.id}" placeholder="Plan ID" /></label><div class="plan-buttons"><button type="button" data-change-price="${plan.id}">Save price / link plan</button><button type="button" class="danger-button" data-deactivate-plan="${plan.id}">Remove from sale</button></div></div>` : ""}
+    </article>`;
+    }).join("") || `<p class="muted">No subscription plans configured.</p>`;
     table.querySelectorAll("[data-deactivate-plan]").forEach((button) => button.addEventListener("click", () => deactivateProviderPlan(button.dataset.deactivatePlan)));
     table.querySelectorAll("[data-change-price]").forEach((button) => button.addEventListener("click", () => changeProviderPlanPrice(button.dataset.changePrice)));
   }
