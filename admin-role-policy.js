@@ -1,7 +1,7 @@
 (function(root){
  'use strict';
  const definitions={
-  super_admin:{label:'Super Admin',description:'Full administration, staff access and final payout approval.',tabs:['overview','providers','service-moderation','product-moderation','jobs','subscriptions','promotions','xp-withdrawals','admins','support','community','analytics','complaints','waitlist','merchant-fulfillments','orders','transactions']},
+  super_admin:{label:'Super Admin',description:'Full administration, staff access and final payout approval.',tabs:['overview','providers','service-moderation','product-moderation','jobs','subscriptions','promotions','xp-withdrawals','admins','support','community','analytics','complaints','waitlist','launch','merchant-fulfillments','orders','transactions']},
   catalog_admin:{label:'Marketplace Admin (broad)',description:'Legacy combined marketplace moderation and support access.',tabs:['overview','providers','service-moderation','product-moderation','jobs','subscriptions','promotions','merchant-fulfillments','orders','transactions','support','community','analytics','complaints']},
   support_admin:{label:'Support',description:'Customer/provider support tickets and replies. No payout or staff management.',tabs:['support']},
   moderation_admin:{label:'Moderation lead',description:'All review work: provider verification, listing approval, chat reports, safety holds and complaints.',tabs:['providers','service-moderation','product-moderation','jobs','community','complaints']},
