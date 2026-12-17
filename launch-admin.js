@@ -1,20 +1,20 @@
-// Free launch switch and busy protections. Super Admin only (the server checks too).
+// Free launch switch, busy protections and where videos are kept. Super Admin only (the server checks too).
 (() => {
  const oldLoad=loadTabData,root=()=>$("launchAdmin");
  loadTabData=(tab,options={})=>tab==="launch"?load():oldLoad(tab,options);
- let data=null,busy=false;
+ let data=null,videos=null,unused=null,busy=false;
  const el=(tag,props={},...children)=>{const node=document.createElement(tag);for(const [key,value] of Object.entries(props)){if(key==="class")node.className=value;else if(key in node)node[key]=value;else node.setAttribute(key,value);}node.append(...children.filter(child=>child!==null&&child!==undefined));return node;};
  const say=(text,bad=false)=>{const status=$("launchStatus");status.textContent=text;status.style.color=bad?"var(--theme-red,#c52a38)":"";};
  const date=value=>new Date(value).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
  const number=value=>Number(value||0).toLocaleString("en-NG");
  async function load(){
   const token=state.token;say("Loading…");
-  try{const next=await request("/api/v1/admin/launch");if(token!==state.token)return;data=next;say("");render();}
+  try{const [next,storage]=await Promise.all([request("/api/v1/admin/launch"),request("/api/v1/admin/videos/storage").catch(()=>null)]);if(token!==state.token)return;data=next;videos=storage;unused=null;say("");render();}
   catch(error){if(token===state.token)say(error.message,true);}
  }
  async function save(path,body,done){
   if(busy)return;busy=true;const token=state.token;for(const button of root().querySelectorAll("button"))button.disabled=true;say("Saving…");
-  try{const next=await request(path,{method:"PUT",body});if(token!==state.token)return;data=next;render();say(done);}
+  try{const next=await request(path,{method:"PUT",body});if(token!==state.token)return;if(path.endsWith("/videos/storage"))videos=next;else data=next;render();say(done);}
   catch(error){if(token===state.token){say(error.message,true);render();}}
   finally{busy=false;}
  }
@@ -58,6 +58,40 @@
    el("div",{class:"form-actions"},el("button",{type:"submit"},"Save protections")));
   card.append(form);return card;
  }
- function render(){const first=launchCard(),second=loadCard();second.style.marginTop="18px";for(const actions of [first,second].flatMap(card=>[...card.querySelectorAll(".form-actions")]))actions.style.cssText="margin:14px 0;gap:10px";root().replaceChildren(first,second);}
+ // Where new videos are kept: Cloudflare Stream (as before) or ATL's own R2 storage.
+ function videoCard(){
+  const card=el("div",{class:"panel"},el("h2",{},"Where new videos are kept"));
+  if(!videos||typeof videos.video_backend!=="string"){card.append(el("p",{},"This needs the latest server update. Until then every video stays on Cloudflare Stream."));return card;}
+  const v={...videos,trial:Array.isArray(videos.trial)?videos.trial:[]},counts=v.videos||{};
+  card.append(el("p",{},v.video_backend==="r2"?"New videos go to ATL's own storage (Cloudflare R2). Videos already on Stream keep playing from Stream.":"New videos go to Cloudflare Stream."+(v.trial.length?" Trial accounts below use ATL's own storage (R2).":"")),
+   el("p",{},`Finished videos: ${number(counts.stream)} on Stream, ${number(counts.r2)} on R2. Not used by any listing: ${number(counts.unused)} (${number(counts.unused_due)} for ${number(v.unused_video_days)} days or more).`));
+  if(!v.r2_ready)card.append(el("p",{role:"alert"},"R2 is not set up on the server yet, so videos stay on Stream. Add the R2 keys in Coolify first."));
+  const backend=el("select",{name:"video_backend"},...[["stream","Cloudflare Stream"],["r2","ATL's own storage (R2)"]].map(([value,text])=>el("option",{value,selected:v.video_backend===value},text)));
+  const trial=el("textarea",{name:"trial",rows:3,placeholder:"one email on each line",value:v.trial.map(item=>item.email).join("\n")});
+  const remove=el("input",{type:"checkbox",name:"remove",style:"width:20px;height:20px;min-height:0;flex:none;margin:0",checked:!!v.unused_video_delete});
+  const form=el("form",{onsubmit:event=>{event.preventDefault();
+    const body={video_backend:backend.value,trial_emails:trial.value.split(/[\s,;]+/).filter(Boolean),unused_video_days:Number(form.unused_video_days.value),unused_video_delete:remove.checked};
+    if(body.video_backend==="r2"&&v.video_backend!=="r2"&&!confirm("Send every business's NEW videos to ATL's own storage (R2)? Older app versions keep using Stream."))return;
+    if(body.unused_video_delete&&!v.unused_video_delete){const typed=prompt(`Videos no listing has used for ${body.unused_video_days} days will be deleted for good. Look at the list first. Type DELETE UNUSED to turn this on.`);if(typed===null)return;body.confirm=typed.trim();}
+    void save("/api/v1/admin/videos/storage",body,"The video settings are saved.");}},
+   el("div",{class:"form-grid"},el("label",{},"New videos go to",backend),el("label",{},"Trial accounts (R2 first)",trial,el("small",{},"Their new videos use R2 even while the switch says Stream.")),field("Report videos unused for (days)","unused_video_days",v.unused_video_days,"At least 7.")),
+   el("label",{style:"display:flex;gap:10px;align-items:center;justify-content:flex-start;margin:16px 0"},remove,"Delete videos unused for that many days (off = only report them)"),
+   el("div",{class:"form-actions"},el("button",{type:"submit"},"Save video settings"),el("button",{type:"button",onclick:()=>void showUnused()},"Show unused videos")));
+  card.append(form);
+  if(unused){
+   if(!unused.length)card.append(el("p",{},"No unused videos. Every finished video is on a listing."));
+   else card.append(el("div",{style:"overflow-x:auto"},el("table",{},el("thead",{},el("tr",{},...["Business","Kept on","Unused since","Length","Size",""].map(text=>el("th",{},text)))),
+    el("tbody",{},...unused.map(item=>el("tr",{},el("td",{},item.business),el("td",{},item.storage==="r2"?"R2":item.storage==="stream"?"Stream":"Old storage"),
+     el("td",{},date(item.unused_since)+(item.due?` · ${number(v.unused_video_days)}+ days`:"")),el("td",{},`${Math.round(item.duration_seconds)} s`),el("td",{},`${(item.size_bytes/1e6).toFixed(1)} MB`),
+     el("td",{},item.url?el("a",{href:item.url,target:"_blank",rel:"noopener"},"Open"):null)))))));
+  }
+  return card;
+ }
+ async function showUnused(){
+  const token=state.token;say("Loading unused videos…");
+  try{const next=await request("/api/v1/admin/videos/unused");if(token!==state.token)return;unused=next.videos||[];render();say("");}
+  catch(error){if(token===state.token)say(error.message,true);}
+ }
+ function render(){const cards=[launchCard(),loadCard(),videoCard()];cards.slice(1).forEach(card=>card.style.marginTop="18px");for(const actions of cards.flatMap(card=>[...card.querySelectorAll(".form-actions")]))actions.style.cssText="margin:14px 0;gap:10px";root().replaceChildren(...cards);}
  $("launchRefresh").onclick=()=>void load();
 })();
