@@ -18,6 +18,32 @@
       html.admin-session-restoring #dashboard {
         display: none !important;
       }
+      html.admin-opening #dashboard { visibility: hidden; }
+      .tab-panel.panel-loading { position: relative; min-height: 260px; }
+      .tab-panel.panel-loading > * { visibility: hidden; }
+      .tab-panel.panel-loading::before {
+        content: "Loading…";
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: start center;
+        padding-top: 96px;
+        color: #52605c;
+        font: 600 14px/1.4 system-ui, sans-serif;
+      }
+      :root[data-theme="dark"] .tab-panel.panel-loading::before { color: #b5c0bc; }
+      :root[data-theme="dark"].admin-opening body::before { background: #111815; color: #b5c0bc; }
+      html.admin-opening body::before {
+        content: "Opening your dashboard…";
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #f7faf9;
+        color: #52605c;
+        font: 600 14px/1.4 system-ui, sans-serif;
+        z-index: 50;
+      }
       html.admin-session-restoring body::before {
         content: "Restoring secure session…";
         position: fixed;
@@ -37,22 +63,23 @@
       }
     </script>
     <link rel="stylesheet" href="./styles.20260927.css?v=20261011-chat-app" />
-    <script src="./admin-role-policy.js?v=jobs-117" defer></script>
-<script src="./app.20260927.js?v=review-88f5d2fe9528" defer></script>
+    <script src="./admin-role-policy.js?v=launch-20261215" defer></script>
+<script src="./app.20260927.js?v=signout-20261204" defer></script>
     <script src="./catalog-live.js?v=20261005-page-refresh" defer></script>
-    <script src="./waitlist-admin.js?v=20261009-launch" defer></script>
-    <script src="./xp-withdrawals.js?v=20261025-roles-20261017-operations" defer></script>
+    <script src="./waitlist-admin.js?v=roles-20261204" defer></script>
+    <script src="./launch-admin.js?v=20261217" defer></script>
+    <script src="./xp-withdrawals.js?v=roles-20261204" defer></script>
     <script src="./listing-review.js?v=20261012-review" defer></script>
-    <script src="./provider-admin.js?v=legacy-f0265925d3ec" defer></script>
-    <script src="./jobs-admin.js?v=jobs-117" defer></script>
-    <script src="./community-admin.js?v=20261025-roles-20261017-reports" defer></script>
+    <script src="./provider-admin.js?v=launch-20261215" defer></script>
+    <script src="./jobs-admin.js?v=roles-20261204" defer></script>
+    <script src="./community-admin.js?v=roles-20261204" defer></script>
   <link rel="stylesheet" href="./theme.css?v=20261012-theme-ready" />
     <link rel="stylesheet" href="./dashboard.css?v=20261012-review" />
 <link rel="stylesheet" href="provider-identity.css?v=1" />
 <script src="provider-identity.js?v=1" defer></script>
 <link rel="stylesheet" href="./settings.css?v=20261015" />
 <script src="./settings.js?v=20261025-roles" defer></script>
-<link rel="stylesheet" href="./admin-providers.css?v=jobs-117"/>
+<link rel="stylesheet" href="./admin-providers.css?v=plan-cards-fit-20261208"/>
 <link rel="stylesheet" href="./admin-operations.css?v=20261017-analytics"/>
 <script src="./admin-operations.js?v=20261017-workspace" defer></script>
 <link rel="stylesheet" href="./admin-analytics.css?v=20261017" />
@@ -103,6 +130,7 @@
             <button class="nav-item" data-tab="jobs">Jobs</button>
             <button class="nav-item" data-tab="subscriptions">Subscriptions</button>
             <button class="nav-item" data-tab="waitlist">Launch waitlist</button>
+            <button class="nav-item" data-tab="launch">Free launch</button>
             <button class="nav-item" data-tab="xp-withdrawals">XP withdrawals</button>
             <button class="nav-item" data-tab="admins">Admins</button>
 <button class="nav-item" data-tab="promotions">Promotions</button>
@@ -239,7 +267,10 @@
                   Role
                   <select name="role">
                     <option value="support_admin">Support</option>
-<option value="moderation_admin">Moderation</option>
+<option value="verification_admin">Provider verification</option>
+<option value="listings_admin">Listings review</option>
+<option value="safety_admin">Safety and complaints</option>
+<option value="moderation_admin">Moderation lead (all review work)</option>
 <option value="finance_admin">Finance</option>
 <option value="ads_admin">Advertising</option>
 <option value="catalog_admin">Marketplace Admin (broad legacy access)</option>
@@ -427,7 +458,7 @@
               <p id="providerAccessStatus" class="muted">Free: one listing total across all provider categories. Document approval is required for publication.</p>
               <p class="muted">Monthly cards renew automatically. Yearly subscriptions are prepaid by card or transfer; transfers also support 3 or 6 months. Yearly pricing includes a 10% discount.</p>
           <p id="providerPlansStatus" class="muted"></p>
-              <div class="table-wrap"><table id="providerPlansTable"></table></div>
+              <div id="providerPlansTable" class="plan-cards" aria-live="polite"></div>
               <details class="panel">
                 <summary><strong>Create a new subscription tier (optional)</strong></summary>
                 <p>Basic, Growth, Business and Diamond already exist. To link their Flutterwave IDs, use the existing tier rows above. This form is only for adding another tier.</p>
@@ -460,6 +491,7 @@
             </section>
           </section>
 
+          <section class="tab-panel hidden" data-panel="launch"><div class="form-actions"><button id="launchRefresh">Refresh</button></div><p id="launchStatus" role="status"></p><div id="launchAdmin"></div></section>
           <section class="tab-panel hidden" data-panel="waitlist"><div class="panel"><h2>Launch waitlist</h2><p>People who opted in for launch emails. Keep this contact list private and use it for the purpose they agreed to.</p><div class="form-actions"><button id="waitlistRefresh">Refresh</button><button id="waitlistExport">Export CSV</button></div><p id="waitlistStatus" role="status"></p><div class="table-wrap"><table><thead><tr><th>Email</th><th>Name</th><th>Phone</th><th>Interest</th><th>Source</th><th>Joined</th></tr></thead><tbody id="waitlistRows"></tbody></table></div></div></section>
  <section class="tab-panel hidden" data-panel="xp-withdrawals">
  <div class="panel xp-withdrawals-panel">
@@ -595,6 +627,7 @@
             <button class="mobile-nav-item" data-tab="subscriptions">Subscriptions</button>
             <button class="mobile-nav-item" data-tab="xp-withdrawals">XP withdrawals</button>
             <button class="mobile-nav-item" data-tab="waitlist">Waitlist</button>
+            <button class="mobile-nav-item" data-tab="launch">Free launch</button>
             <button class="mobile-nav-item" data-tab="admins">Admins</button>
 <button class="mobile-nav-item" data-tab="promotions">Promotions</button>
           </div>
@@ -787,5 +820,6 @@
 
 <dialog id="adminAccessDialog"><form id="adminAccessForm" class="stack"><h2>Change staff access</h2><p id="adminAccessTarget"></p><label>Role<select name="role" id="adminAccessRole"></select></label><p id="adminAccessRoleHelp"></p><label><input name="is_active" type="checkbox"/>Account enabled</label><p id="adminAccessError" role="alert"></p><button type="submit">Save access</button><button type="button" id="cancelAdminAccess">Cancel</button></form></dialog>
 <script src="./admin-role-workspaces.js?v=20261025" defer></script>
+<link rel="stylesheet" href="./admin-queues.css?v=20261202" /><script src="./admin-queues.js?v=20261201" defer></script>
   </body>
 </html>

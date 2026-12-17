@@ -2,7 +2,7 @@
 (() => {
   const PAGE_SIZE = 25;
   function providerFeedback(id,text,tone="loading"){setText(id,text);const node=$(id);if(node){node.dataset.feedback=tone;node.setAttribute("role",tone==="error"?"alert":"status");}}
-  const navPaths={overview:'M3 10 12 3l9 7v11H3ZM9 21v-8h6v8',subscriptions:'M4 5h16v14H4ZM8 9h8M8 13h5',"service-moderation":'M3 4h18v17H3ZM7 9h10M7 14h10',"product-moderation":'M3 8l9-5 9 5v12H3ZM3 8l9 5 9-5M12 13v7',providers:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-3a6 6 0 0 1 12 0v3ZM18 4v7M15 7h6M17 15h5v6h-5Z',"merchant-fulfillments":'M3 4h18v17H3ZM8 4v5h8V4M7 14h10M7 17h6',orders:'M5 6h14v15H5ZM9 6V3h6v3',transactions:'M4 5h16v14H4ZM8 9h8M8 13h5',waitlist:'M3 4h18v17H3ZM7 1v6M17 1v6M3 10h18',"xp-withdrawals":'M3 7h18v14H3ZM3 7l13-5v5M16 12h5v5h-5Z',support:'M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v8H3Zm14 0h4v8h-4Z',community:'M21 11a9 9 0 0 1-9 9H4l-2 2V11a9 9 0 0 1 19 0Z',analytics:'M4 21V11h4v10M10 21V3h4v18M16 21V7h4v14',complaints:'M12 3 2 21h20ZM12 9v6M12 18v1'};
+  const navPaths={overview:'M3 10 12 3l9 7v11H3ZM9 21v-8h6v8',subscriptions:'M4 5h16v14H4ZM8 9h8M8 13h5',"service-moderation":'M3 4h18v17H3ZM7 9h10M7 14h10',"product-moderation":'M3 8l9-5 9 5v12H3ZM3 8l9 5 9-5M12 13v7',providers:'M8 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-3a6 6 0 0 1 12 0v3ZM18 4v7M15 7h6M17 15h5v6h-5Z',"merchant-fulfillments":'M3 4h18v17H3ZM8 4v5h8V4M7 14h10M7 17h6',orders:'M5 6h14v15H5ZM9 6V3h6v3',transactions:'M4 5h16v14H4ZM8 9h8M8 13h5',waitlist:'M3 4h18v17H3ZM7 1v6M17 1v6M3 10h18',launch:'M12 2v10M5 6a9 9 0 1 0 14 0',"xp-withdrawals":'M3 7h18v14H3ZM3 7l13-5v5M16 12h5v5h-5Z',support:'M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v8H3Zm14 0h4v8h-4Z',community:'M21 11a9 9 0 0 1-9 9H4l-2 2V11a9 9 0 0 1 19 0Z',analytics:'M4 21V11h4v10M10 21V3h4v18M16 21V7h4v14',complaints:'M12 3 2 21h20ZM12 9v6M12 18v1'};
   for(const button of document.querySelectorAll(".side-nav [data-tab]")){const d=navPaths[button.dataset.tab];if(d)button.insertAdjacentHTML("afterbegin",'<svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>');}
   const originalAllowedTabsForRole = allowedTabsForRole;
   allowedTabsForRole = (role = state.role) => {
@@ -212,6 +212,8 @@
     cell.querySelector('[data-close-provider-review]').onclick=()=>closeProviderReview(row);
     try {
       const data=await request(`/api/v1/admin/providers/${providerID}/verification-documents`);
+      // Drivers also give vehicle details; older servers without them simply show nothing.
+      if(data.is_driver){try{data.vehicle_review=await request(`/api/v1/admin/providers/${providerID}/vehicle`);}catch{data.vehicle_review=null;}}
       if(actor!==state.token||!row.isConnected||row.dataset.providerReviewOpen!==providerID||row.dataset.documentRevision!==revision)return;
       providerReviewData.set(row,data);renderDocumentWorkspace(row,data);
     }catch(error){if(actor===state.token&&row.isConnected&&row.dataset.providerReviewOpen===providerID&&row.dataset.documentRevision===revision){cell.textContent=error.message;const close=document.createElement('button');close.textContent='Close document review';close.className='secondary-button';close.onclick=()=>closeProviderReview(row);cell.append(close);}}
@@ -227,6 +229,7 @@
     cell.innerHTML=`<div class="review-heading"><div><h3>Document review</h3><h2>${escapeHtml(item.business_name||data.driver_name||'Provider')}</h2><p>${escapeHtml(data.is_driver?'Driver / rider':(item.provider_type||'Provider').replaceAll('_',' '))} · ${escapeHtml([item.city,item.state].filter(Boolean).join(', ')||'Location not supplied')}</p></div><button type="button" data-close-provider-review="${escapeHtml(providerID)}" class="secondary-button" aria-label="Close document review">Close</button></div>
       <div class="review-progress"><strong>${model.approved} of ${model.rows.length} required documents approved</strong><progress aria-label="Required documents approved" value="${model.approved}" max="${Math.max(1,model.rows.length)}"></progress></div>
       <div class="review-document-list"><table><thead><tr><th>Document</th><th>Status</th><th>Action</th></tr></thead><tbody>${model.rows.map(entry=>`<tr class="${selected?.id===entry.doc?.id&&entry.doc?'selected-document':''}"><td><strong>${escapeHtml(documentNames[entry.kind]||entry.kind)}</strong>${entry.kind==='drivers_license'?'<small>Also serves as ID</small>':''}</td><td>${reviewBadge(entry.status)}</td><td>${entry.doc?`<button type="button" class="secondary-button" data-select-document="${escapeHtml(entry.doc.id)}" aria-pressed="${selected?.id===entry.doc.id}">${entry.approved?'View':'Review'}</button>`:'<span class="muted">Not submitted</span>'}</td></tr>`).join('')}</tbody></table></div>
+      ${vehicleReviewSection(providerID,data)}
       ${selected?`<section class="review-document-preview" aria-label="Selected verification document"><div class="review-original"><a ${safeURL(selected)?`href="${safeURL(selected)}"`:''} target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${safeURL(selected)&&!new URL(selected.document_url).pathname.toLowerCase().endsWith('.pdf')?`<img src="${safeURL(selected)}" alt="Selected document preview" referrerpolicy="no-referrer">`:'<span aria-hidden="true">▤</span>'}</a></div><div class="review-preview-copy"><h4>${escapeHtml(documentLabel(selected))}</h4><p>Expiry entered by applicant: ${escapeHtml(selected.expires_on||'Not supplied')}</p><p>Account owner / driver name: ${name}</p>${safeURL(selected)?`<a href="${safeURL(selected)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open original ↗</a>`:'<p>Original unavailable. Reload the review to request a fresh authorized link.</p>'}${selected.review_notes?`<p>${escapeHtml(selected.review_notes)}</p>`:''}</div>
       ${evidence?`<label class="review-evidence"><input type="checkbox" data-driver-evidence="${escapeHtml(selected.id)}"> ${data.legacy_driver_screening?'I reviewed the original licence, vehicle and plate evidence. This provider retains the earlier checklist; a newly entered expiry date is not required.':'I reviewed the original evidence: the face matches the licence, the vehicle/plate match the registration, and any expiry date matches the document.'}</label>`:''}
       <div class="review-document-actions"><button type="button" data-review-doc="${escapeHtml(selected.id)}" data-provider="${escapeHtml(providerID)}" data-status="approved">Approve document</button><button type="button" data-review-doc="${escapeHtml(selected.id)}" data-provider="${escapeHtml(providerID)}" data-status="rejected" class="danger-button">Request resubmission</button></div></section>`:'<div class="provider-review-empty">No documents uploaded yet.</div>'}
@@ -237,8 +240,35 @@
     cell.querySelector('[data-close-provider-review]').onclick=()=>closeProviderReview(row);
     cell.querySelectorAll('[data-select-document]').forEach(button=>button.onclick=()=>{if(row.dataset.reviewBusy==='true')return;row.dataset.selectedDocument=button.dataset.selectDocument;renderDocumentWorkspace(row,data);});
     cell.querySelectorAll('[data-review-doc]').forEach(button=>button.onclick=()=>reviewDocument(providerID,button.dataset.reviewDoc,button.dataset.status));
+    cell.querySelectorAll('[data-review-vehicle]').forEach(button=>button.onclick=()=>reviewVehicle(providerID,button.dataset.reviewVehicle));
     cell.querySelectorAll('[data-provider-status]').forEach(button=>button.onclick=()=>moderateProvider(providerID,button.dataset.providerStatus));
     cell.querySelectorAll('.review-original img').forEach(img=>img.onerror=()=>{img.remove();});
+  }
+  const vehicleTypeNames={saloon:'Saloon car',suv:'SUV / Jeep',minivan:'Minivan / Bus',pickup:'Pickup / Truck',tricycle:'Tricycle (Keke)',motorcycle:'Motorcycle'};
+  // Vehicle details customers see next to the driver: checked against the vehicle and plate photos.
+  function vehicleReviewSection(providerID,data){
+    if(!data.is_driver||data.vehicle_review===undefined)return '';
+    const review=data.vehicle_review,v=review?.vehicle;
+    if(!review)return '<section class="review-vehicle" aria-label="Vehicle details"><h4>Vehicle details</h4><p class="muted">Vehicle details could not be loaded. Reload the review.</p></section>';
+    if(!v)return `<section class="review-vehicle" aria-label="Vehicle details"><h4>Vehicle details</h4><p>Not given yet.${review.required_to_go_online?' This driver cannot go online until they add them.':' This driver was approved earlier and can still go online; the app asks them to add the details.'}</p></section>`;
+    return `<section class="review-vehicle" aria-label="Vehicle details"><h4>Vehicle details ${reviewBadge(v.status)}</h4>
+      <table><tbody><tr><th>Type</th><td>${escapeHtml(vehicleTypeNames[v.vehicle_type]||v.vehicle_type)}</td></tr><tr><th>Make and model</th><td>${escapeHtml(v.make_model)}</td></tr><tr><th>Colour</th><td>${escapeHtml(v.colour)}</td></tr><tr><th>Plate number</th><td><strong>${escapeHtml(v.plate_number)}</strong></td></tr></tbody></table>
+      ${v.review_notes?`<p>Last note to driver: ${escapeHtml(v.review_notes)}</p>`:''}
+      <p class="muted">Open the vehicle photo and plate photo above. Approve only if the type, colour, model and plate number all match. Customers see these details next to the driver.</p>
+      <div class="review-document-actions"><button type="button" data-review-vehicle="approved" ${v.status==='approved'?'disabled':''}>Approve vehicle details</button><button type="button" class="danger-button" data-review-vehicle="rejected">Ask driver to correct</button></div></section>`;
+  }
+  async function reviewVehicle(providerID,status){
+    const row=$(`provider-docs-${providerID}`),actor=state.token;
+    if(!row||row.dataset.reviewBusy==='true'||providerReviewOwners.get(row)!==actor)return;
+    let notes='';
+    if(status==='rejected'){notes=prompt('What must the driver correct? They will see this message.','');if(notes===null)return;if(!notes.trim()){providerFeedback('providerStatus','Write what the driver must correct.','error');return;}}
+    const controls=Array.from(row.querySelectorAll('button'),button=>[button,button.disabled]);
+    row.dataset.reviewBusy='true';controls.forEach(([button])=>button.disabled=true);
+    try{await request(`/api/v1/admin/providers/${providerID}/vehicle`,{method:'PATCH',body:{status,notes}});
+      providerFeedback('providerStatus',status==='approved'?'Vehicle details approved. Customers can now see them.':'The driver has been asked to correct their vehicle details.','success');
+      delete row.dataset.reviewBusy;if(actor===state.token&&row.isConnected&&row.dataset.providerReviewOpen===providerID)await loadProviderDocuments(providerID);
+    }catch(error){if(actor===state.token)providerFeedback('providerStatus',error.message,'error');}
+    finally{delete row.dataset.reviewBusy;if(actor===state.token&&row.isConnected)controls.forEach(([button,disabled])=>{if(button.isConnected)button.disabled=disabled;});}
   }
   async function reviewDocument(providerID,documentID,status) {
     const row=$(`provider-docs-${providerID}`),actor=state.token;
@@ -296,6 +326,23 @@
     listingReviewState[kind]={actor:state.token,item:JSON.parse(JSON.stringify(item)),version:listingVersion(item),image:0,stale:false};
     renderListingDetail(kind);renderListingQueue(kind);
   }
+  // What buyers see beyond the description: product condition/brand/colours/sizes,
+  // or what a service includes, its hours and whether the provider travels.
+  function listingBuyerDetails(item,product){
+    const list=value=>Array.isArray(value)?value.filter(entry=>typeof entry==='string'&&entry.trim()):[];
+    const chips=values=>values.length?`<span class="listing-detail-chips">${values.map(value=>`<span>${escapeHtml(value)}</span>`).join('')}</span>`:'Not supplied';
+    const row=(label,html)=>`<div><dt>${escapeHtml(label)}</dt><dd>${html}</dd></div>`;
+    let rows='';
+    if(product){
+      const d=item.details&&typeof item.details==='object'?item.details:{};
+      const condition={new:'New',used:'Used',refurbished:'Refurbished'}[d.condition]||'Not supplied';
+      rows=row('Condition',escapeHtml(condition))+row('Brand',escapeHtml(typeof d.brand==='string'&&d.brand.trim()?d.brand:'Not supplied'))+row('Colours',chips(list(d.colors)))+row('Sizes',chips(list(d.sizes)))+row('Category',escapeHtml((item.category_path||[]).join(' / ')||'Not supplied'))+row('Returns',escapeHtml(item.return_policy||'Not supplied'));
+    }else{
+      const a=item.attributes&&typeof item.attributes==='object'?item.attributes:{};
+      rows=row('Included in the price',chips(list(a.includes)))+row('Days and hours',escapeHtml(typeof a.working_hours==='string'&&a.working_hours.trim()?a.working_hours:'Not supplied'))+row('Goes to the customer',escapeHtml(item.is_mobile_service?`Yes${item.service_radius_km?`, up to ${item.service_radius_km} km`:''}`:'No, customers come to the provider'))+row('Price notes',escapeHtml(a.price_notes||'Not supplied'));
+    }
+    return `<section class="listing-review-description"><h4>Details buyers see</h4><dl class="listing-review-facts">${rows}</dl></section>`;
+  }
   function renderListingDetail(kind) {
     const config=listingWorkspace(kind),review=listingReviewState[kind];if(!review||review.actor!==state.token)return;
     const item=review.item,images=listingImages(kind,item),product=kind==='product',status=item.status||item.moderation_status||'draft';
@@ -305,8 +352,9 @@
       <div class="listing-review-identity">${window.ProviderIdentity?.render(item.provider_identity)||''}${reviewBadge(status)}</div>
       <p data-listing-stale class="listing-review-notice hidden" role="status"></p>
       <div class="listing-review-gallery">${images.length?`<a class="listing-main-photo" href="${escapeHtml(images[review.image]||images[0])}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(images[review.image]||images[0])}" alt="${escapeHtml(item.title)} — selected photo"></a><div class="listing-review-thumbnails" aria-label="Listing photos">${images.map((url,index)=>`<button type="button" data-listing-photo="${index}" aria-label="View photo ${index+1}" aria-pressed="${index===review.image}"><img src="${escapeHtml(url)}" alt="" loading="lazy"></button>`).join('')}</div>`:'<div class="listing-no-photo">No photos supplied</div>'}</div>
-      <dl class="listing-review-facts">${field('Price',price)}${product?field('Stock',item.inventory_count)+field('SKU',item.sku)+field('Payment options',item.payment_mode):field('Service type',(item.listing_type||'').replaceAll('_',' '))+field('Category',item.category)}${field('Location',[item.city,item.state,item.country_code].filter(Boolean).join(', '))}${product&&item.compare_at_price?field('Previous price',`${item.currency_code||''} ${format(item.compare_at_price)}`):''}${field('Review status',status)}</dl>
+      <dl class="listing-review-facts">${field('Price',price)}${product?field('Stock',item.inventory_count)+field('SKU',item.sku)+field('Payment options',item.payment_mode):field('Service type',(item.listing_type||'').replaceAll('_',' '))+field('Category',item.category)}${field('Location',product?[item.inventory_location,item.inventory_city,item.inventory_country_code].filter(Boolean).join(', '):[item.address_line,item.city,item.state,item.country_code].filter(Boolean).join(', '))}${product&&item.compare_at_price?field('Previous price',`${item.currency_code||''} ${format(item.compare_at_price)}`):''}${field('Review status',status)}</dl>
       <section class="listing-review-description"><h4>Description</h4><p>${escapeHtml(item.description||'No description supplied.')}</p></section>
+      ${listingBuyerDetails(item,product)}
       ${product?`<section class="listing-review-description"><h4>Delivery and buyer prices</h4>${merchantBuyerPriceSummary(item)||'<p>No delivery areas supplied.</p>'}</section>`:`<section class="listing-review-description"><h4>Changes since last approval</h4>${window.ListingReview?.render(item)||'<p>Change history unavailable.</p>'}</section>`}
       ${item.moderation_notes?`<section class="listing-review-description"><h4>Moderation notes</h4><p>${escapeHtml(item.moderation_notes)}</p></section>`:''}
       <div class="review-document-actions listing-review-actions">${[['approved','Approve '+config.label.toLowerCase()],['rejected','Request changes'],['suspended','Suspend']].map(([value,label])=>`<button type="button" data-${product?'product':'listing'}-status="${value}" data-id="${escapeHtml(item.id)}" class="${value==='approved'?'':'danger-button'}">${label}</button>`).join('')}</div>
@@ -433,14 +481,19 @@
   function renderProviderPlans() {
     const table = $("providerPlansTable");
     if (!table) return;
-    table.innerHTML = `<thead><tr><th>Plan</th><th>Monthly price</th><th>Yearly price</th><th>Posts total</th><th>Flutterwave</th><th>Status</th><th>Action</th></tr></thead><tbody>${state.providerPlans.map((plan) => `<tr>
-      <td><strong>${escapeHtml(plan.name)}</strong><br><span class="muted">${escapeHtml(plan.code)}</span></td>
-      <td>NGN ${Number(plan.amount_ngn || 0).toLocaleString()} / ${escapeHtml(plan.billing_interval || "month")}${plan.is_active && plan.gateway_plan_status === "unavailable" ? '<br><span class="muted">Flutterwave price could not be checked</span>' : plan.is_active && plan.gateway_price_matches === false && plan.gateway_plan_amount_ngn != null ? `<br><strong>Flutterwave: NGN ${Number(plan.gateway_plan_amount_ngn).toLocaleString()} — mismatch</strong>` : ""}</td>
-      <td>${plan.yearly_amount_ngn!=null?`NGN ${Number(plan.yearly_amount_ngn).toLocaleString()} / year<br><span class="muted">Save ${Number(plan.yearly_discount_percent)}% (${Number(plan.yearly_savings_ngn).toLocaleString()}) - prepaid</span>`:"Available after the pricing update"}</td><td>${Number(plan.listing_limit || 0).toLocaleString()}<ul>${(window.ProviderTierBenefits?.lines(plan)||[]).map(line=>`<li>${escapeHtml(line)}</li>`).join('')}</ul></td>
-      <td>${escapeHtml(String(plan.flutterwave_plan_id || "Not configured"))}</td>
-      <td><span class="status-pill ${plan.is_active ? "active" : "inactive"}">${plan.is_active ? "ACTIVE" : "REMOVED"}</span></td>
-      <td>${plan.is_active ? `<label>New monthly price NGN <input type="number" min="1" step="1" value="${Number(plan.amount_ngn || 0)}" data-new-price="${plan.id}" style="max-width:7rem" /></label><label>Existing Flutterwave plan ID (optional)<input type="number" min="1" step="1" data-link-plan="${plan.id}" placeholder="Plan ID" style="max-width:8rem" /></label><button type="button" data-change-price="${plan.id}">Save price / link plan</button><button type="button" class="danger-button" data-deactivate-plan="${plan.id}">Remove from sale</button>` : "-"}</td>
-    </tr>`).join("") || `<tr><td colspan="7">No subscription plans configured.</td></tr>`}</tbody>`;
+    // One card per plan: name, status and prices on top, features folded away, price controls always visible.
+    table.innerHTML = state.providerPlans.map((plan) => {
+      const features = window.ProviderTierBenefits?.lines(plan) || [];
+      const warning = plan.is_active && plan.gateway_plan_status === "unavailable" ? '<p class="muted">Flutterwave price could not be checked</p>' : plan.is_active && plan.gateway_price_matches === false && plan.gateway_plan_amount_ngn != null ? `<p class="plan-warning">Flutterwave: NGN ${Number(plan.gateway_plan_amount_ngn).toLocaleString()} — mismatch</p>` : "";
+      return `<article class="plan-card${plan.is_active ? "" : " removed"}">
+      <header><div><h3>${escapeHtml(plan.name)}</h3><span class="muted">${escapeHtml(plan.code)}</span></div><span class="status-pill ${plan.is_active ? "active" : "inactive"}">${plan.is_active ? "ACTIVE" : "REMOVED"}</span></header>
+      <div class="plan-prices"><p><strong>NGN ${Number(plan.amount_ngn || 0).toLocaleString()}</strong> / ${escapeHtml(plan.billing_interval || "month")}</p><p>${plan.yearly_amount_ngn != null ? `<strong>NGN ${Number(plan.yearly_amount_ngn).toLocaleString()}</strong> / year<br><span class="muted">Save ${Number(plan.yearly_discount_percent)}% (NGN ${Number(plan.yearly_savings_ngn).toLocaleString()}) - prepaid</span>` : '<span class="muted">Yearly: available after the pricing update</span>'}</p></div>
+      ${warning}
+      <details class="plan-features"><summary>Show features (${Number(plan.listing_limit || 0).toLocaleString()} posts total)</summary><ul>${features.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul></details>
+      <p class="muted">Flutterwave plan: ${escapeHtml(String(plan.flutterwave_plan_id || "Not configured"))}</p>
+      ${plan.is_active ? `<div class="plan-actions"><label>New monthly price NGN <input type="number" min="1" step="1" value="${Number(plan.amount_ngn || 0)}" data-new-price="${plan.id}" /></label><label>Existing Flutterwave plan ID (optional)<input type="number" min="1" step="1" data-link-plan="${plan.id}" placeholder="Plan ID" /></label><div class="plan-buttons"><button type="button" data-change-price="${plan.id}">Save price / link plan</button><button type="button" class="danger-button" data-deactivate-plan="${plan.id}">Remove from sale</button></div></div>` : ""}
+    </article>`;
+    }).join("") || `<p class="muted">No subscription plans configured.</p>`;
     table.querySelectorAll("[data-deactivate-plan]").forEach((button) => button.addEventListener("click", () => deactivateProviderPlan(button.dataset.deactivatePlan)));
     table.querySelectorAll("[data-change-price]").forEach((button) => button.addEventListener("click", () => changeProviderPlanPrice(button.dataset.changePrice)));
   }
@@ -502,7 +555,7 @@
   configureRoleUi();
   window.watchCatalogChanges({
     url: `${state.apiUrl}/api/v1/catalog/version`,
-    enabled: () => Boolean(state.token && ["service-moderation","product-moderation"].includes(state.activeTab) && ["super_admin", "catalog_admin"].includes(state.role)),
+    enabled: () => Boolean(state.token && ["service-moderation","product-moderation"].includes(state.activeTab) && allowedTabsForRole().includes(state.activeTab)),
     refresh: async () => {
       if (document.querySelector("#editListingDialog[open], #editProductDialog[open]") || document.querySelector("[data-product-status]:disabled")) return false;
       const results = await Promise.all([state.activeTab === "product-moderation" ? loadMerchantProducts({ reset: true }) : loadProviderListings({ reset: true })]);
